@@ -1,4 +1,4 @@
-var V = 'champi-v1';
+var V = 'champi-v2';
 var FILES = [
   './', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
   './leaflet/leaflet.css', './leaflet/leaflet.js',
