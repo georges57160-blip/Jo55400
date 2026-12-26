@@ -18,6 +18,7 @@ renderList = async function(){
     if (!btns || !f.photo) return;
     var b = document.createElement('button');
     b.textContent = f.sent ? '↩' : '✔';
+    b.setAttribute('aria-label', f.sent ? 'Marquer comme non envoyée' : 'Marquer comme envoyée');
     b.onclick = async function(){
       f.sent = f.sent ? null : now();
       try { await save(f); } catch(e) { return alert('Modification impossible.'); }
@@ -57,6 +58,7 @@ async function doShare(list){
     });
     toast('Photos téléchargées dans le dossier Téléchargements');
   }
+  if (!done) return;   // simple téléchargement : pas marqué comme envoyé
   try {
     for (var j = 0; j < finds.length; j++) { finds[j].sent = now(); await save(finds[j]); }
   } catch(e) { alert('Envoi fait, mais marquage impossible.'); }

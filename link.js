@@ -45,6 +45,7 @@ renderList=async function(){
     btns.parentNode.insertBefore(s,btns);
     var x=document.createElement('button');
     x.textContent='🔗✕';
+    x.setAttribute('aria-label','Retirer le lien');
     x.onclick=async function(){
       if(!confirm('Retirer le lien avec « '+f.ref+' » ?')) return;
       f.ref=null;

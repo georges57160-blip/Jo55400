@@ -56,13 +56,13 @@
   <button class="act sec" onclick="getGPS()">📍 Obtenir ma position GPS</button>
   <div id="gpsInfo">Position non relevée</div>
 
-  <label>Espèce</label>
+  <label for="species">Espèce</label>
   <input id="species" placeholder="Nom (ou « à déterminer »)">
 
-  <label>Substrat / arbres / sol</label>
+  <label for="habitat">Substrat / arbres / sol</label>
   <input id="habitat" placeholder="ex : sous chênes, sol calcaire">
 
-  <label>Notes</label>
+  <label for="notes">Notes</label>
   <textarea id="notes" rows="3" placeholder="Quantité, odeur, état, doutes…"></textarea>
 
   <button class="act" id="saveBtn" onclick="saveFind()">💾 Enregistrer</button>
@@ -98,6 +98,7 @@
 var db = null, photoBlob = null, photoDate = null, pos = null;
 var map = null, layer = null;
 var nearbyOn = false, me = null;
+var gpsNum = 0, photoNum = 0, gpsEnCours = false, exifEnCours = false, posSource = null;
 var shownFinds = [], mapTarget = null;
 var lightUrl = null, toastTimer, searchTimer;
 
@@ -233,6 +234,9 @@ function handlePhoto(e, source){
   var f = e.target.files[0]; if (!f) return;
   photoBlob = null; photoDate = null;
   $('saveBtn').disabled = true;
+  $('preview').hidden = true;
+  var ph = ++photoNum;
+  exifEnCours = false;
   var url = URL.createObjectURL(f);
   var img = new Image();
   img.onload = function(){
@@ -259,14 +263,21 @@ function handlePhoto(e, source){
   if (source === 'camera') {
     getGPS();
   } else {
-    pos = null;
+    // La position d'une photo précédente est oubliée, un relevé GPS est gardé
+    if (posSource === 'photo') { pos = null; posSource = null; }
+    exifEnCours = true;
     info.textContent = 'Lecture du GPS de la photo…';
     readExif(f).then(function(exif){
+      if (ph !== photoNum) return;
+      exifEnCours = false;
       if (exif && exif.date) photoDate = exif.date;
       if (exif && exif.pos) {
-        pos = exif.pos;
+        pos = exif.pos; posSource = 'photo';
+        gpsNum++; gpsEnCours = false;
         info.textContent = '✅ GPS trouvé dans la photo : ' + pos.lat.toFixed(5) + ', ' + pos.lon.toFixed(5) +
           (pos.alt != null ? ' — alt. ' + Math.round(pos.alt) + ' m' : '');
+      } else if (pos) {
+        info.textContent = '✅ Photo sans GPS : position relevée conservée.';
       } else {
         info.textContent = '📷 Cette photo n\'a pas de GPS (Android le retire parfois). Utilisez le bouton ci-dessus si vous êtes sur place, ou laissez vide.';
       }
@@ -306,15 +317,19 @@ function gpsError(e){
   return 'Délai dépassé : réessayez à découvert.';
 }
 async function getGPS(){
-  var info = $('gpsInfo');
+  var info = $('gpsInfo'), n = ++gpsNum;
+  gpsEnCours = true;
   info.textContent = 'Recherche de la position… (jusqu\'à 12 s)';
   try {
-    pos = await getPos();
+    var p = await getPos();
+    if (n !== gpsNum) return;   // relevé devenu inutile
+    pos = p; posSource = 'gps';
     info.textContent = '✅ ' + pos.lat.toFixed(5) + ', ' + pos.lon.toFixed(5) +
       (pos.alt != null ? ' — alt. ' + Math.round(pos.alt) + ' m' : '') + ' (±' + Math.round(pos.acc) + ' m)';
   } catch(e) {
-    info.textContent = '❌ ' + gpsError(e);
+    if (n === gpsNum) info.textContent = '❌ ' + gpsError(e);
   }
+  if (n === gpsNum) gpsEnCours = false;
 }
 
 // ==================================================
@@ -324,6 +339,7 @@ async function saveFind(){
   if (!photoBlob && !$('species').value.trim()) {
     return alert('Ajoutez au moins une photo ou un nom d\'espèce.');
   }
+  if ((gpsEnCours || exifEnCours) && !confirm('Position pas encore reçue. Enregistrer sans attendre ?')) return;
   try {
     await add({
       date: photoDate || new Date().toISOString(),
@@ -340,7 +356,8 @@ async function saveFind(){
   $('photoCam').value = '';
   $('photoFile').value = '';
   $('preview').hidden = true;
-  photoBlob = null; photoDate = null; pos = null;
+  photoBlob = null; photoDate = null; pos = null; posSource = null;
+  gpsNum++; photoNum++; gpsEnCours = false; exifEnCours = false;
   $('gpsInfo').textContent = 'Position non relevée';
   toast('Trouvaille enregistrée ✅');
 }
@@ -377,6 +394,8 @@ function line(parent, txt){
 function makeBtn(parent, txt, fn, cls){
   var b = document.createElement('button');
   b.textContent = txt; b.onclick = fn;
+  var noms = {'🔍':'Agrandir','⚖️':'Comparer','✏️':'Modifier','🗺️':'Voir sur la carte','📤':'Envoyer','🗑️':'Supprimer','🏠':'Accueil'};
+  if (noms[txt]) b.setAttribute('aria-label', noms[txt]);
   if (cls) b.className = cls;
   parent.appendChild(b);
 }
@@ -513,10 +532,13 @@ async function exportCSV(){
   });
   var csv = rows.map(function(r){
     return r.map(function(v){
-      v = String(v);
-      if (/^[=+\-@]/.test(v)) v = '\'' + v;      // protection contre les formules
+      if (typeof v === 'number') v = String(v).replace('.', ',');
+      else {
+        v = String(v);
+        if (/^[=+\-@]/.test(v)) v = '\'' + v;    // protection contre les formules
+      }
       return '"' + v.replace(/"/g, '""') + '"';
-    }).join(',');
+    }).join(';');
   }).join('\n');
   var a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type: 'text/csv'}));
@@ -629,7 +651,6 @@ async function sharePhotos(list){
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 <script src="reference.js"></script>     
-  <script src="edit.js"></script>
   <script src="notes.js"></script>
   <script src="sent.js"></script>
   <script src="backup.js"></script>
@@ -640,5 +661,6 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
   <script src="fiche.js"></script>
   <script src="fiche2.js"></script>
   <script src="liens.js"></script>
+  <script src="retour.js"></script>
 </body>
 </html>

@@ -1,6 +1,9 @@
-var V = 'champi-v2';
+var V = 'champi-v3';
 var FILES = [
   './', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
+  './reference.js', './form.js', './notes.js', './sent.js', './backup.js',
+  './annot.js', './link.js', './stats.js', './fiche.js', './fiche2.js',
+  './liens.js', './retour.js',
   './leaflet/leaflet.css', './leaflet/leaflet.js',
   './leaflet/images/marker-icon.png', './leaflet/images/marker-icon-2x.png',
   './leaflet/images/marker-shadow.png', './leaflet/images/layers.png',

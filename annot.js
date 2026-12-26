@@ -185,7 +185,7 @@ $a('aSave').onclick=function(){
       if(!b){fin();return alert('Impossible de créer l\'image.');}
       var c={};
       for(var k in find){if(k!=='id') c[k]=find[k];}
-      c.photo=b;c.sent=null;c.species=find.species+' (annoté)';
+      c.photo=b;c.sent=null;c.species=find.species.replace(/( \(annoté\))+$/,'')+' (annoté)';
       add(c).then(function(){
         fin();toast('Copie annotée enregistrée ✅');
         closeA();renderList();
@@ -236,6 +236,7 @@ renderList=async function(){
     if(!btns||!f.photo) return;
     var b=document.createElement('button');
     b.textContent='🖍️';
+    b.setAttribute('aria-label','Annoter la photo');
     b.onclick=function(){annotate(f);};
     btns.insertBefore(b,btns.querySelector('.danger'));
   });
